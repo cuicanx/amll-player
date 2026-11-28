@@ -27,7 +27,7 @@ import { listen } from "@tauri-apps/api/event";
 import { pickFilePaths, pickFolderPath } from "../../utils/file-picker.ts";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { platform } from "@tauri-apps/plugin-os";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useMotionTemplate, useTransform } from "framer-motion";
 import { useAtomValue, useStore } from "jotai";
 import md5 from "md5";
 import {
@@ -140,14 +140,20 @@ export const Component: FC = () => {
 	const quantizedScrollY = useTransform(playlistViewScroll.scrollY, (value) =>
 		Math.round(value / 4) * 4,
 	);
-	// The cover keeps its shrink-on-scroll animation, but now as a transform
-	// scale inside a fixed-size slot. `width` animation used to change the
-	// header height, which changed the scroll range, which reset scrollY and
-	// caused a feedback loop (the four-song jitter). Transforms are composited
-	// and never affect layout, so the scroll range stays constant.
+	// The cover keeps its shrink-on-scroll animation, but as a transform
+	// scale inside a fixed-size slot. `width` animation changed the header
+	// height, which changed the scroll range, which reset scrollY and caused
+	// the four-song jitter. Transforms are composited and never affect layout.
 	const coverScale = useTransform(quantizedScrollY, (value) =>
 		1 - Math.min(value, 96) / 192,
 	);
+	// The info block follows the cover's bottom edge as it shrinks, so text
+	// never appears to float away from the artwork. Cover slot is 12em tall;
+	// at full shrink (scale 0.5) its bottom edge rises 6em.
+	const infoTranslateY = useTransform(quantizedScrollY, (value) =>
+		-(Math.min(value, 96) / 96) * 6,
+	);
+	const infoTransform = useMotionTemplate`translateY(${infoTranslateY}em)`;
 	const playlistInfoGapSize = "var(--space-3)";
 	const [failedImports, setFailedImports] = useState<
 		{ path: string; error: string }[]
@@ -649,6 +655,7 @@ export const Component: FC = () => {
 							<motion.div
 								style={{
 									gap: playlistInfoGapSize,
+									transform: infoTransform,
 								}}
 							>
 								<EditablePlaylistName
@@ -714,6 +721,7 @@ export const Component: FC = () => {
 							<motion.div
 								style={{
 									gap: playlistInfoGapSize,
+									transform: infoTransform,
 								}}
 							>
 								<EditablePlaylistName

@@ -6,7 +6,7 @@ export const UpdateContext: FC = () => {
 	const checkUpdate = useSetAtom(checkUpdateAtom);
 
 	useEffect(() => {
-		checkUpdate();
+		checkUpdate(false);
 	}, [checkUpdate]);
 
 	return null;

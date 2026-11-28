@@ -94,6 +94,48 @@ fn build_updater(
     builder.build().map_err(|e| e.to_string())
 }
 
+/// Numeric version comparison (1.0.10 > 1.0.9), shared with the up-to-date
+/// probe below.
+fn version_newer(latest: &str, current: &str) -> bool {
+    let parse = |s: &str| -> Vec<u64> {
+        s.trim_start_matches('v')
+            .split('.')
+            .filter_map(|p| p.parse::<u64>().ok())
+            .collect()
+    };
+    parse(latest) > parse(current)
+}
+
+/// When the signed manifest cannot be fetched (mirror down, GitHub blocked),
+/// ask the much more reachable GitHub API for the newest release tag. If the
+/// installed build is already current, treat the check as "no update" instead
+/// of surfacing a scary "failed to get release json" error to the user.
+async fn already_up_to_date_via_api(channel: &str) -> bool {
+    let url = if channel == "dev" {
+        "https://api.github.com/repos/cuicanx/amll-player/releases/tags/main-player-dev"
+    } else {
+        "https://api.github.com/repos/cuicanx/amll-player/releases/latest"
+    };
+    let Ok(client) = crate::tls_client::finish(
+        reqwest::Client::builder()
+            .user_agent("AMLL-Player-Updater")
+            .timeout(std::time::Duration::from_secs(10)),
+    ) else {
+        return false;
+    };
+    let Ok(resp) = client.get(url).send().await else {
+        return false;
+    };
+    let Ok(json) = resp.json::<serde_json::Value>().await else {
+        return false;
+    };
+    let Some(tag) = json.get("tag_name").and_then(|v| v.as_str()) else {
+        return false;
+    };
+    let current = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
+    !version_newer(tag, &current)
+}
+
 #[tauri::command]
 pub async fn updater_check(
     app: tauri::AppHandle,
@@ -101,7 +143,17 @@ pub async fn updater_check(
     channel: String,
 ) -> Result<Option<UpdateCheckResult>, String> {
     let updater = build_updater(&app, &region, &channel)?;
-    let update = updater.check().await.map_err(|e| e.to_string())?;
+    let update = match updater.check().await {
+        Ok(update) => update,
+        Err(err) => {
+            // Manifest unreachable: if we are already on the newest release,
+            // report "no update" rather than an error the user cannot act on.
+            if already_up_to_date_via_api(&channel).await {
+                return Ok(None);
+            }
+            return Err(err.to_string());
+        }
+    };
 
     Ok(update.map(|update| UpdateCheckResult {
         version: update.version.clone(),

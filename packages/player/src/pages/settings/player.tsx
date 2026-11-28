@@ -110,6 +110,7 @@ import {
 	taskbarLyricThemeSettingAtom,
 	updateErrorAtom,
 	updateInfoAtom,
+	updateCheckedNoUpdateAtom,
 	updateProgressAtom,
 	updateSpeedAtom,
 	updateChannelAtom,
@@ -2339,6 +2340,7 @@ const ContributorsSection: FC = () => {
 const AboutSettings = () => {
 	const { t } = useTranslation();
 	const updateInfo = useAtomValue(updateInfoAtom);
+	const checkedNoUpdate = useAtomValue(updateCheckedNoUpdateAtom);
 	const appVersion = useAtomValue(appVersionAtom);
 	const updating = useAtomValue(isInstallingUpdateAtom);
 	const updateProgress = useAtomValue(updateProgressAtom);
@@ -2514,6 +2516,23 @@ const AboutSettings = () => {
 			</div>
 
 			<Suspense>
+				{!isAndroid && checkedNoUpdate && !updateInfo && !updateError && (
+					<>
+						<Separator size="4" my="3" />
+						<Flex gap="3" align="center" wrap="wrap">
+							<Text size="2" color="gray">
+								{t("page.about.upToDate", "已是最新版本")}
+							</Text>
+							<Button
+								variant="ghost"
+								size="1"
+								onClick={() => void checkUpdate()}
+							>
+								{t("page.about.updateRetry", "重新检查")}
+							</Button>
+						</Flex>
+					</>
+				)}
 				{!isAndroid && updateInfo && (
 					<>
 						<Separator size="4" my="3" />

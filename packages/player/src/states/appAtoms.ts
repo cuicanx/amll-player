@@ -181,6 +181,10 @@ export const updateChannelAtom = atomWithStorage<UpdateChannel>(
 
 export const updateInfoAtom = atom<UpdateInfo | false>(false);
 
+/** True after a successful check that found no newer version. Lets the About
+ * page say "already up to date" instead of showing an empty update section. */
+export const updateCheckedNoUpdateAtom = atom(false);
+
 export const autoUpdateAtom = atomWithStorage("amll-player.autoUpdate", true);
 
 /**

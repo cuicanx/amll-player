@@ -13,6 +13,7 @@ import {
 	updateChannelAtom,
 	updateErrorAtom,
 	updateInfoAtom,
+	updateCheckedNoUpdateAtom,
 	updateProgressAtom,
 	updateSpeedAtom,
 	upstreamUpdateAtom,
@@ -100,12 +101,13 @@ function buildNumberOf(version: string | null | undefined): number | null {
 	return null;
 }
 
-export const checkUpdateAtom = atom(null, async (get, set) => {
+export const checkUpdateAtom = atom(null, async (get, set, showError = true) => {
 	// Never stack checks, and never run one while an install is in progress.
 	if (get(isCheckingUpdateAtom) || get(isInstallingUpdateAtom)) return;
 	set(isCheckingUpdateAtom, true);
 	set(updateErrorAtom, null);
 	set(updateInfoAtom, false);
+	set(updateCheckedNoUpdateAtom, false);
 	try {
 		// Region comes from the egress IP (cached for six hours), so a VPN whose
 		// exit node is outside mainland China is served by the official source
@@ -118,11 +120,13 @@ export const checkUpdateAtom = atom(null, async (get, set) => {
 		});
 		console.log(LOG_TAG, "检查更新返回结果", region, channel, update);
 		set(updateInfoAtom, update ? { ...update, channel } : false);
+		set(updateCheckedNoUpdateAtom, !update);
 	} catch (e) {
 		console.warn(LOG_TAG, "检查更新失败", e);
-		// Previously this only logged to the console, so the UI looked like
-		// "nothing happened". Surface it so the user knows why.
-		set(updateErrorAtom, friendlyUpdateError(e));
+		// Automatic background checks should fail silently: a stale manifest
+		// endpoint on an already-current install is not an action item. Only
+		// surface the error when the user explicitly asked to check.
+		if (showError) set(updateErrorAtom, friendlyUpdateError(e));
 	} finally {
 		set(isCheckingUpdateAtom, false);
 	}

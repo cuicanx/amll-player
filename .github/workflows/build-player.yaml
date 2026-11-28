@@ -111,17 +111,11 @@ jobs:
           # CHANGELOG.md; never paste commit hashes or "first release" lines
           # here - they repeat on every version and add no value.
           releaseBody: |
-            ### 修复
-            - 关闭程序后后台线程残留、多次启动内存持续升高的问题。
-            - 歌单封面滚动动画在低歌曲数下抽搐闪烁的问题。
-            - 在线搜歌平台标签不跟随语言、部分语言按钮文字重叠。
-            - 安卓关于页更新一直报错（改用 GitHub Releases 检测并下载 APK）。
-            - 歌单设置图标多余的悬停提示。
-            - Windows 上点击安装插件、下载歌曲、从文件夹新建歌单时卡死的问题。
-            - 设置页存储、在线音源、常规等页面在非中文下显示中文的问题。
-            - 猫娘语与文言文中 {count}、{channel} 等显示为文字的问题。
-            - 显示语言列表中出现两个「本地化 ID」的问题。
-            - 关于页崩溃。
+            ### 修改
+            - 歌单封面滚动时，侧边文字平滑跟随封面移动，同时保留动画并避免闪烁。
+            - 已处于最新版本时显示「已是最新版本」，不再误报更新清单错误。
+            - 自动更新检测失败时静默处理，避免误导性的错误提示。
+            - 修复更新日志跨版本累积的问题（本版本只列本版本改动）。
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -288,17 +282,11 @@ jobs:
           # duplicated bilingual boilerplate used to show up in the in-app
           # update panel; CHANGELOG.md is the single place for details.
           releaseBody: |
-            ### 修复
-            - 关闭程序后后台线程残留、多次启动内存持续升高的问题。
-            - 歌单封面滚动动画在低歌曲数下抽搐闪烁的问题。
-            - 在线搜歌平台标签不跟随语言、部分语言按钮文字重叠。
-            - 安卓关于页更新一直报错（改用 GitHub Releases 检测并下载 APK）。
-            - 歌单设置图标多余的悬停提示。
-            - Windows 上点击安装插件、下载歌曲、从文件夹新建歌单时卡死的问题。
-            - 设置页存储、在线音源、常规等页面在非中文下显示中文的问题。
-            - 猫娘语与文言文中 {count}、{channel} 等显示为文字的问题。
-            - 显示语言列表中出现两个「本地化 ID」的问题。
-            - 关于页崩溃。
+            ### 修改
+            - 歌单封面滚动时，侧边文字平滑跟随封面移动，同时保留动画并避免闪烁。
+            - 已处于最新版本时显示「已是最新版本」，不再误报更新清单错误。
+            - 自动更新检测失败时静默处理，避免误导性的错误提示。
+            - 修复更新日志跨版本累积的问题（本版本只列本版本改动）。
           prerelease: true
           args: ${{ matrix.args }}
         env:
