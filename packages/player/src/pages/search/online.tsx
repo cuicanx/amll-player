@@ -427,11 +427,30 @@ export const OnlineSearchPage: FC = () => {
 					return;
 				}
 				setMessage(t("page.online.downloadPreparing", "正在准备下载…"));
-				const cached = await prepareOnlineSong(song);
+				// Fetch lyrics in parallel with the audio copy so a downloaded
+				// track arrives with its translation, not just the raw audio.
+				const [cached, meta] = await Promise.all([
+					prepareOnlineSong(song),
+					fetchOnlineLyric(song).catch(() => ({ lyric: "", translated: "" })),
+				]);
 				const saved = await invoke<string>("online_export_song", {
 					src: cached,
 					dest,
 				});
+				// Register the saved file as a local song with its lyrics so the
+				// translation is applied immediately without a rescan.
+				const localSong: Song = {
+					id: `downloaded-${song.source}-${song.id}`,
+					filePath: saved,
+					songName: song.name,
+					songArtists: song.singer,
+					songAlbum: song.albumName,
+					duration: song.interval,
+					lyricFormat: "lrc",
+					lyric: meta.lyric,
+					translatedLrc: meta.translated || null,
+				};
+				await db.songs.upsert([localSong]);
 				setMessage(
 					t("page.online.downloaded", "已保存到 {path}", { path: saved }),
 				);

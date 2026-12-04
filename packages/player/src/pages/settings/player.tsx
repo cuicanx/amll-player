@@ -1816,9 +1816,10 @@ const OnlineSourceSettings: FC = () => {
 						</Dialog.Close>
 						{announcementSource && announcements[announcementSource.id]?.updateUrl ? (
 							<Button
+								variant="soft"
 								onClick={() => {
 									const u = announcements[announcementSource.id]?.updateUrl;
-									if (u) void openUrl(u);
+									if (u) void openLink(u);
 								}}
 							>
 								<Trans i18nKey="page.settings.online.openUpdateUrl">查看更新详情</Trans>
@@ -2612,9 +2613,9 @@ const AboutSettings = () => {
 								{t("page.about.updateRetry", "重试")}
 							</Button>
 							<Button
-								variant="ghost"
+								variant="soft"
 								onClick={() => {
-									openLink(
+									void openLink(
 										releasePageFor(
 											updateChannel,
 											appVersion.state === "hasData" ? appVersion.data : undefined,
@@ -2659,7 +2660,7 @@ const AboutSettings = () => {
 								<Flex gap="3" mt="3" wrap="wrap">
 									<Button
 										onClick={() => {
-											void openUrl(androidUpdate.apkUrl);
+											void openLink(androidUpdate.apkUrl);
 										}}
 									>
 										{t("page.about.updateManualDownload", "打开发布页")}

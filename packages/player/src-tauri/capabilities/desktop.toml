@@ -18,6 +18,8 @@ identifier = "global-shortcut:allow-register"
 identifier = "global-shortcut:allow-unregister"
 
 [[permissions]]
+identifier = "opener:allow-open-url"
+[[permissions]]
 identifier = "opener:allow-reveal-item-in-dir"
 allow = [{ path = "$APPDATA/**" }]
 

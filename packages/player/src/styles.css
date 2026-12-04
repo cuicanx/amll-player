@@ -297,11 +297,45 @@
 		letter-spacing: 0.01em;
 	}
 
-	/* Dialog scrim: a lighter blur so content behind stays recognisable. */
+	/* Dialog scrim: a lighter blur so content behind stays recognisable.
+	   Animate the blur itself, not just a tint pseudo-element: Radix keeps
+	   the overlay mounted for its exit animation, so animating backdrop-filter
+	   to 0 makes the background brighten smoothly instead of snapping when
+	   the node is finally removed. */
 	.rt-DialogOverlay {
 		background-color: rgba(8, 10, 16, 0.28) !important;
-		backdrop-filter: blur(6px);
-		-webkit-backdrop-filter: blur(6px);
+		--radix-dialog-overlay-duration: 160ms;
+		animation: amll-scrim-in var(--radix-dialog-overlay-duration) ease-out;
+	}
+	.rt-DialogOverlay[data-state="open"] {
+		animation: amll-scrim-in var(--radix-dialog-overlay-duration) ease-out;
+	}
+	.rt-DialogOverlay[data-state="closed"] {
+		animation: amll-scrim-out var(--radix-dialog-overlay-duration) ease-in;
+	}
+	@keyframes amll-scrim-in {
+		from {
+			background-color: rgba(8, 10, 16, 0);
+			backdrop-filter: blur(0px);
+			-webkit-backdrop-filter: blur(0px);
+		}
+		to {
+			background-color: rgba(8, 10, 16, 0.28);
+			backdrop-filter: blur(6px);
+			-webkit-backdrop-filter: blur(6px);
+		}
+	}
+	@keyframes amll-scrim-out {
+		from {
+			background-color: rgba(8, 10, 16, 0.28);
+			backdrop-filter: blur(6px);
+			-webkit-backdrop-filter: blur(6px);
+		}
+		to {
+			background-color: rgba(8, 10, 16, 0);
+			backdrop-filter: blur(0px);
+			-webkit-backdrop-filter: blur(0px);
+		}
 	}
 
 	/* Toast: dark frosted glass with light text (matches the reference
@@ -355,5 +389,40 @@
 
 	.img-border {
 		box-shadow: 0 0 0 1px var(--base-card-classic-border-color);
+	}
+}
+
+/* Touch-screen laptops / tablets: enlarge hit targets to the ~44px
+   accessibility guideline and make drag handles easy to grab with a finger.
+   `pointer: coarse` only matches touch-primary input, so mouse users keep
+   the compact desktop layout. */
+@media (pointer: coarse) {
+	.rt-Button,
+	.rt-IconButton,
+	.rt-SelectTrigger,
+	.rt-DropdownMenuTrigger,
+	.rt-PopoverTrigger,
+	.rt-ContextMenuTrigger,
+	.rt-TooltipTrigger {
+		min-height: 44px;
+		min-width: 44px;
+	}
+
+	/* Touch users have no hover state; make the pressed reaction obvious. */
+	.rt-Button:active,
+	.rt-IconButton:active,
+	.rt-Card:active {
+		filter: brightness(0.92);
+	}
+
+	/* Wider scrollbar thumb for finger dragging. */
+	::-webkit-scrollbar {
+		width: 28px;
+	}
+	::-webkit-scrollbar-thumb {
+		border-width: 8px;
+		box-shadow:
+			inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+			inset 0 0 0 8px rgba(255, 255, 255, 0.16);
 	}
 }

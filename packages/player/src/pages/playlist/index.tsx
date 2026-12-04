@@ -147,13 +147,14 @@ export const Component: FC = () => {
 	const coverScale = useTransform(quantizedScrollY, (value) =>
 		1 - Math.min(value, 96) / 192,
 	);
-	// The info block follows the cover's bottom edge as it shrinks, so text
-	// never appears to float away from the artwork. Cover slot is 12em tall;
-	// at full shrink (scale 0.5) its bottom edge rises 6em.
-	const infoTranslateY = useTransform(quantizedScrollY, (value) =>
+	// The info block follows the cover's bottom-right corner as it shrinks,
+	// so text stays visually glued to the artwork instead of floating away.
+	// Cover slot is 12em; at full shrink (scale 0.5, origin top-left) both its
+	// right and bottom edges move in by 6em.
+	const infoOffset = useTransform(quantizedScrollY, (value) =>
 		-(Math.min(value, 96) / 96) * 6,
 	);
-	const infoTransform = useMotionTemplate`translateY(${infoTranslateY}em)`;
+	const infoTransform = useMotionTemplate`translate(${infoOffset}em, ${infoOffset}em)`;
 	const playlistInfoGapSize = "var(--space-3)";
 	const [failedImports, setFailedImports] = useState<
 		{ path: string; error: string }[]
