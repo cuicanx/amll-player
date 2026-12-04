@@ -883,9 +883,9 @@ export async function fetchOnlineLyric(
 			const res = await withTimeout(
 				runtime.lyric(song.source, toMusicInfo(song)),
 				6000,
-				{ lyric: "", translated: "", roman: "" },
+				source.name,
 			);
-			if (!hasLyricLines(res.lyric)) continue;
+			if (!res || !hasLyricLines(res.lyric)) continue;
 			const result = { lyric: res.lyric, translated: res.translated };
 			if (result.translated.trim()) return result;
 			if (!best) best = result;

@@ -695,7 +695,8 @@ async fn search_tencent(
                 .unwrap_or(0) as u32;
             song.cover_url = if song.album_id.is_empty() || song.album_id == "空" {
                 item.get("singer")
-                    .and_then(|s| s.first())
+                    .and_then(|s| s.as_array())
+                    .and_then(|arr| arr.first())
                     .and_then(|a| a.get("mid"))
                     .and_then(|v| v.as_str())
                     .filter(|s| !s.is_empty())
