@@ -8,7 +8,10 @@ use tauri::{Emitter, Manager};
 use tracing::warn;
 use windows::Win32::{
     Foundation::HWND,
-    UI::WindowsAndMessaging::{HWND_TOP, SWP_NOZORDER, SetWindowPos},
+    UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, HWND_TOP, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, GetWindowLongPtrW,
+    },
 };
 
 pub mod mouse_forward;
@@ -151,6 +154,20 @@ pub fn open_taskbar_lyric(app: tauri::AppHandle) {
             if let Ok(hwnd) = win.hwnd() {
                 let hwnd_ptr = hwnd.0 as usize;
                 let top_hwnd = HWND(hwnd.0.cast());
+
+                // Keep the embedded lyric window out of taskbar thumbnail
+                // previews. Without TOOLWINDOW, hovering the taskbar makes
+                // Windows capture this transparent window (which itself shows
+                // the taskbar), producing the recursive "window inside a
+                // window" preview. NOACTIVATE stops it stealing focus.
+                unsafe {
+                    let style = GetWindowLongPtrW(top_hwnd, GWL_EXSTYLE);
+                    let _ = SetWindowLongPtrW(
+                        top_hwnd,
+                        GWL_EXSTYLE,
+                        style | WS_EX_TOOLWINDOW.0 as i32 | WS_EX_NOACTIVATE.0 as i32,
+                    );
+                }
 
                 if let Some(state) = app_clone.try_state::<TaskbarLyricState>()
                     && let Some(srv) = state.service.lock().unwrap().as_ref()
