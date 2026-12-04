@@ -103,16 +103,25 @@ void (async () => {
 	}
 })();
 
-// Cancel the WebView's native context menu globally so touch long-press does
-// not show both the system menu and Radix's own ContextMenu. preventDefault()
-// only suppresses the default action - it does NOT stop propagation, so
-// Radix's ContextMenu.Trigger still receives the event and opens our menu
-// for both mouse right-click and touch long-press.
-document.addEventListener(
-	"contextmenu",
-	(event) => event.preventDefault(),
-	{ capture: true },
-);
+/**
+ * If the user has LX Music installed but has never imported a custom source
+ * here, pull in the exact sources LX already trusts. Those scripts are what
+ * make Migu/NetEase playable and provide lossless URLs + lyrics/translations;
+ * the built-in resolver only supports Kuwo. Best-effort, never blocks startup.
+ */
+void (async () => {
+	try {
+		const { importFromLxMusic } = await import("./utils/online-sources.ts");
+		// Always refresh from LX (importSource dedupes by script text). A stale
+		// or broken built-in source must not prevent the working LX sources
+		// from being available.
+		await importFromLxMusic();
+		const { resetOnlineRuntimeCache } = await import("./utils/online-api.ts");
+		resetOnlineRuntimeCache();
+	} catch {
+		// LX not installed / no sources - built-in resolver still works.
+	}
+})();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
 	<ErrorBoundary fallbackRender={ErrorRender}>

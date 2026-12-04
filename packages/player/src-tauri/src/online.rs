@@ -532,72 +532,117 @@ async fn search_netease(client: &reqwest::Client, keyword: &str, limit: u32) -> 
 
 //#region tencent (QQ)
 
-/// zzcSign: the QQ Music "音乐 ung" encrypted-request signature scheme.
-/// LX Music's `musicSdk/tencent/common.js` uses exactly this routine; the
-/// old `client_search_cp` endpoint started returning HTTP 500 in late 2025,
-/// while `musicu.fcg` (the same endpoint LX uses today) still works.
-fn zzc_sign(params: &str) -> String {
+/// LX Music `musicSdk/tx/utils/crypto.js` zzcSign, ported verbatim.
+/// `PART_1_INDEXES` contains 40 which is out of range for a 40-char SHA1 hex;
+/// in JS `hash[40]` is `undefined` and `join('')` drops it, hence filter_map.
+const QQ_PART1: [usize; 8] = [23, 14, 6, 36, 16, 40, 7, 19];
+const QQ_PART2: [usize; 8] = [16, 1, 32, 12, 19, 27, 8, 5];
+const QQ_SCRAMBLE: [u8; 20] = [
+    89, 39, 179, 150, 218, 82, 58, 252, 177, 52, 186, 123, 120, 64, 242, 133, 143, 161, 121, 179,
+];
+
+fn qq_zzc_sign(body: &str) -> String {
     use sha1::{Digest, Sha1};
-    let mut data = format!("{params}3g0wxy9485bF");
-    let mut chars: Vec<char> = data.chars().collect();
-    let len = chars.len();
-    let swap_positions = [21, 4, 9, 15, 17, 11, 6, 2, 1, 0];
-    for &pos in &swap_positions {
-        if len > 9 && pos < len {
-            chars.swap(9, pos);
-        }
-    }
-    data = chars.into_iter().collect::<String>();
-    data = data.replace("t", "W").to_lowercase();
-    let mut hasher = Sha1::new();
-    hasher.update(data.as_bytes());
-    hex::encode(hasher.finalize())
+    let digest = Sha1::digest(body.as_bytes());
+    let hash: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    let bytes = hash.as_bytes();
+    let part1: String = QQ_PART1
+        .iter()
+        .filter_map(|&i| bytes.get(i).copied().map(char::from))
+        .collect();
+    let part2: String = QQ_PART2
+        .iter()
+        .filter_map(|&i| bytes.get(i).copied().map(char::from))
+        .collect();
+    let scramble: Vec<u8> = QQ_SCRAMBLE
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| {
+            let hi = (bytes[i * 2] as char).to_digit(16).unwrap_or(0) as u8;
+            let lo = (bytes[i * 2 + 1] as char).to_digit(16).unwrap_or(0) as u8;
+            v ^ ((hi << 4) | lo)
+        })
+        .collect();
+    let b64 = base64::engine::general_purpose::STANDARD
+        .encode(&scramble)
+        .chars()
+        .filter(|c| *c != '/' && *c != '+' && *c != '=')
+        .collect::<String>();
+    format!("zzc{part1}{b64}{part2}").to_lowercase()
 }
 
-/// QQ Music search via `musicu.fcg`, matching LX Music's current
-/// `musicSearch.js`. Returns `data.song.list`, with `mid` as the song id.
+/// 32 uppercase hex chars + 5 zero-padded digits, matching LX getSearchId().
+fn qq_search_id() -> String {
+    let ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("{:032X}{:05}", (ns >> 20) as u128, (ns % 100_000) as u64)
+}
+
+/// QQ search via the signed `DoSearchForQQMusicDesktop` endpoint LX uses.
+/// `client_search_cp` (old GET) and `musicu.fcg/zzc` variants are dead.
 async fn search_tencent(
     client: &reqwest::Client,
     keyword: &str,
     limit: u32,
 ) -> Result<Vec<OnlineSong>, String> {
-    let req_json = serde_json::json!({
-        "comm": { "ct": 19, "cv": "1859" },
-        "musicSearch": {
-            "searchid": "1",
-            "searchType": 0,
-            "query": keyword,
-            "pageNum": 1,
-            "pageSize": limit,
-            "focus": 0,
+    let payload = serde_json::json!({
+        "comm": {
+            "_channelid": "0",
+            "_os_version": "6.2.9200-2",
+            "ct": "19",
+            "cv": "2151",
+            "guid": "1F70E520B2EAA7D25E11760783C53CA9",
+            "patch": "118",
+            "psrf_access_token_expiresAt": 0,
+            "psrf_qqaccess_token": "",
+            "psrf_qqopenid": "",
+            "psrf_qqunionid": "",
+            "tmeAppID": "qqmusic",
+            "tmeLoginType": 0,
+            "uin": "0",
+            "wid": "7223299733393904640"
         },
+        "music.search.SearchCgiService": {
+            "module": "music.search.SearchCgiService",
+            "method": "DoSearchForQQMusicDesktop",
+            "param": {
+                "grp": 1,
+                "num_per_page": limit,
+                "page_num": 1,
+                "query": keyword,
+                "remoteplace": "txt.newclient.top",
+                "search_type": 0,
+                "searchid": qq_search_id()
+            }
+        }
     });
-    let req_body = req_json.to_string();
-    let sign = zzc_sign(&req_body);
-    let encoded = urlencoding::encode(&req_body);
-    let url = format!(
-        "https://c.y.qq.com/qqmusic/fcgi-bin/musicu.fcg?_={}&sign={}&format=json&data={}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis(),
-        sign,
-        encoded,
-    );
+    let body = serde_json::to_string(&payload).map_err(|e| e.to_string())?;
+    let sign = qq_zzc_sign(&body);
+    let url = format!("https://u.y.qq.com/cgi-bin/musics.fcg?sign={sign}");
     let resp = client
-        .get(&url)
-        .header("Referer", "https://y.qq.com/")
-        .header("User-Agent", "Mozilla/5.0")
+        .post(&url)
+        .header("User-Agent", "QQMusic 14090508(android 12)")
+        .header("Content-Type", "application/json")
+        .body(body)
         .send()
         .await
         .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("QQ 搜索接口 HTTP {}", resp.status()));
+    }
     let json: Value = resp.json().await.map_err(|e| e.to_string())?;
-
-    let list = json
-        .get("musicSearch")
-        .and_then(|m| m.get("data"))
-        .and_then(|d| d.get("song"))
-        .and_then(|s| s.get("list"))
+    let svc = json
+        .get("music.search.SearchCgiService")
+        .ok_or_else(|| "QQ 搜索响应缺少 music.search.SearchCgiService".to_string())?;
+    if svc.get("code").and_then(|v| v.as_i64()) != Some(0) {
+        return Err(format!("QQ 搜索业务码 {:?}", svc.get("code")));
+    }
+    let list = svc
+        .get("data")
+        .and_then(|d| d.get("body"))
+        .and_then(|b| b.get("song"))
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
@@ -606,9 +651,10 @@ async fn search_tencent(
         .into_iter()
         .filter_map(|item| {
             let mid = item
-                .get("mid")
-                .or_else(|| item.get("songmid"))
+                .get("file")
+                .and_then(|f| f.get("media_mid"))
                 .and_then(|v| v.as_str())
+                .or_else(|| item.get("mid").and_then(|v| v.as_str()))
                 .unwrap_or_default();
             if mid.is_empty() {
                 return None;
@@ -616,8 +662,8 @@ async fn search_tencent(
             let mut song = OnlineSong::new("tx", mid.to_string());
             song.songmid = mid.to_string();
             song.name = decode_entities(
-                item.get("name")
-                    .or_else(|| item.get("songname"))
+                item.get("title")
+                    .or_else(|| item.get("name"))
                     .and_then(|v| v.as_str())
                     .unwrap_or_default(),
             );
@@ -647,16 +693,40 @@ async fn search_tencent(
                 .get("interval")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0) as u32;
-            let album_mid = item
-                .get("album")
-                .and_then(|a| a.get("mid"))
-                .and_then(|v| v.as_str())
-                .unwrap_or_default();
-            song.cover_url = if album_mid.is_empty() {
-                String::new()
+            song.cover_url = if song.album_id.is_empty() || song.album_id == "空" {
+                item.get("singer")
+                    .and_then(|s| s.first())
+                    .and_then(|a| a.get("mid"))
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(|m| format!("https://y.gtimg.cn/music/photo_new/T001R500x500M000{m}.jpg"))
+                    .unwrap_or_default()
             } else {
-                format!("https://y.qq.com/music/photo_new/T002R300x300M000{album_mid}.jpg")
+                format!(
+                    "https://y.gtimg.cn/music/photo_new/T002R500x500M000{}.jpg",
+                    song.album_id
+                )
             };
+            // Quality availability comes straight from the QQ response, so the
+            // quality picker can offer FLAC/HiRes instead of always 320k.
+            let file = item.get("file");
+            let mut qualitys = Vec::new();
+            for (key, q) in [
+                ("size_128mp3", "128k"),
+                ("size_320mp3", "320k"),
+                ("size_flac", "flac"),
+                ("size_hires", "flac24bit"),
+            ] {
+                if file
+                    .and_then(|f| f.get(key))
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0)
+                    > 0
+                {
+                    qualitys.push(q.to_string());
+                }
+            }
+            song.qualitys = qualitys;
             song.extra = item;
             Some(song)
         })

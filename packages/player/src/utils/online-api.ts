@@ -274,18 +274,23 @@ export function toMusicInfo(song: OnlineSong): Record<string, unknown> {
 	};
 }
 
-function qualitiesFor(runtime: LxSourceRuntime, platform: string): string[] {
+function qualitiesFor(runtime: LxSourceRuntime, platform: string, song?: OnlineSong): string[] {
 	const declared = runtime.sources[platform]?.qualitys ?? [];
-	// Lossless tiers fail on most free sources, so the historical default is
-	// 320k first. If the user picked a preferred quality, try it first whenever
-	// the source declares it, then fall back to the safe order.
+	// Some scripts declare only a narrow set (or none at all) even though they
+	// can resolve lossless for many songs. The per-song availability returned
+	// by search (QQ's `file.size_flac` etc.) is a better signal: use the union
+	// of source-declared and song-available tiers so FLAC is not filtered out.
+	const available = song?.qualitys ?? [];
+	const pool = new Set([...declared, ...available]);
 	const base = ["320k", "128k", "flac", "flac24bit"];
 	let order = base;
 	const pref = getDefaultStore().get(preferredQualityAtom);
 	if (pref !== "auto") {
 		order = [pref, ...base.filter((q) => q !== pref)];
 	}
-	const usable = order.filter((q) => declared.includes(q));
+	// Trust the source when it declares tiers, but never drop a tier the song
+	// itself advertises. If the source declares nothing, use the full order.
+	const usable = order.filter((q) => declared.length === 0 || pool.has(q));
 	return usable.length > 0 ? usable : ["128k"];
 }
 
@@ -313,6 +318,8 @@ const RESOLVE_TIMEOUT_MS = 10_000;
 interface ResolveTask {
 	via: string;
 	run: () => Promise<string>;
+	/** Lower runs first. The user's chosen quality gets 0, fallbacks get 1+. */
+	priority?: number;
 }
 
 interface ResolveSettled {
@@ -346,20 +353,46 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
  * delays playback after a fast one has already succeeded.
  */
 function createResolveQueue(tasks: ResolveTask[]) {
+	// Group by priority: the user's preferred quality (e.g. FLAC) must be
+	// tried first and allowed to WIN. A flat race let 320k (usually fastest)
+	// return before lossless could resolve, so the quality picker had no
+	// effect at all. Within a group all candidates still race in parallel.
+	const groups = new Map<number, ResolveTask[]>();
+	for (const task of tasks) {
+		const p = task.priority ?? 0;
+		if (!groups.has(p)) groups.set(p, []);
+		groups.get(p)!.push(task);
+	}
+	const levels = [...groups.keys()].sort((a, b) => a - b);
+	let levelIdx = 0;
+	let nextId = 0;
 	const pending = new Map<number, Promise<ResolveSettled>>();
-	tasks.forEach((task, id) => {
-		const settled = task.run().then<ResolveSettled>(
-			(value) => ({ id, ok: true, via: task.via, value }),
-			(error) => ({ id, ok: false, via: task.via, error }),
-		);
-		pending.set(id, settled);
-	});
+
+	const startGroup = () => {
+		if (levelIdx >= levels.length) return;
+		for (const task of groups.get(levels[levelIdx++])!) {
+			const id = nextId++;
+			const settled = task.run().then<ResolveSettled>(
+				(value) => ({ id, ok: true, via: task.via, value }),
+				(error) => ({ id, ok: false, via: task.via, error }),
+			);
+			pending.set(id, settled);
+		}
+	};
+	startGroup();
+
 	return {
 		async next(): Promise<ResolveSettled | null> {
-			if (pending.size === 0) return null;
-			const result = await Promise.race([...pending.values()]);
-			pending.delete(result.id);
-			return result;
+			for (;;) {
+				if (pending.size === 0) {
+					if (levelIdx >= levels.length) return null;
+					startGroup();
+					if (pending.size === 0) continue;
+				}
+				const result = await Promise.race([...pending.values()]);
+				pending.delete(result.id);
+				return result;
+			}
 		},
 	};
 }
@@ -387,11 +420,13 @@ async function buildResolveTasks(song: OnlineSong, errors: string[]): Promise<Re
 		}
 		const runtime = runtimeFor(source);
 		if (!runtime.sources[song.source]) continue;
-		const qualities = qualitiesFor(runtime, song.source);
+		const qualities = qualitiesFor(runtime, song.source, song);
 		const group = { remaining: qualities.length, succeeded: false, id: source.id };
+		const pref = getDefaultStore().get(preferredQualityAtom);
 		for (const quality of qualities) {
 			tasks.push({
 				via: `${source.name}/${quality}`,
+				priority: pref !== "auto" && quality === pref ? 0 : 1,
 				run: async () => {
 					try {
 						const url = await withTimeout(
@@ -424,6 +459,7 @@ async function buildResolveTasks(song: OnlineSong, errors: string[]): Promise<Re
 	for (const quality of ["320k", "128k"]) {
 		tasks.push({
 			via: `内置音源/${quality}`,
+			priority: 2,
 			run: async () => {
 				try {
 					const url = await withTimeout(
@@ -834,10 +870,30 @@ async function requestLyric(
 export async function fetchOnlineLyric(
 	song: OnlineSong,
 ): Promise<{ lyric: string; translated: string }> {
-	// Keep the best result found so far. Some platforms (notably QQ) return
-	// original lyrics but no translation; in that case keep searching other
-	// platforms for a translated copy instead of dropping the lyric entirely.
+	// LX Music resolves lyrics through the imported source script, which is
+	// why it has lyrics (and translations) on platforms our built-in Rust API
+	// does not support. Try every enabled source first; the built-in API is
+	// only a fallback.
 	let best: { lyric: string; translated: string } | null = null;
+	for (const source of loadSources().filter((s) => s.enabled)) {
+		try {
+			if (!(await ensureRuntimeReady(source))) continue;
+			const runtime = runtimeFor(source);
+			if (!runtime.sources[song.source]) continue;
+			const res = await withTimeout(
+				runtime.lyric(song.source, toMusicInfo(song)),
+				6000,
+				{ lyric: "", translated: "", roman: "" },
+			);
+			if (!hasLyricLines(res.lyric)) continue;
+			const result = { lyric: res.lyric, translated: res.translated };
+			if (result.translated.trim()) return result;
+			if (!best) best = result;
+		} catch {
+			// Next source.
+		}
+	}
+	if (best?.translated.trim()) return best;
 	try {
 		const first = await requestLyric(song);
 		best = first;

@@ -305,6 +305,40 @@ export class LxSourceRuntime {
 		return url;
 	}
 
+	/** Lyrics (+ translation / romanisation) through the LX source protocol.
+	 * LX scripts answer `action: "lyric"` with `{ lyric, tlyric, rlyric }`
+	 * or a plain string. This is the path LX Music itself uses, so it covers
+	 * platforms the built-in Rust lyric API does not (Migu, Kugou ...). */
+	async lyric(
+		platform: string,
+		musicInfo: Record<string, unknown>,
+	): Promise<{ lyric: string; translated: string; roman: string }> {
+		const handler = this.handlers.get(EVENT_REQUEST);
+		if (!handler) throw new Error("音源未注册请求处理器");
+		if (!this.sources[platform]) throw new Error(`该音源不支持平台 ${platform}`);
+		const result = await handler.call(this.lxContext, {
+			source: platform,
+			action: "lyric",
+			info: { musicInfo },
+		});
+		if (typeof result === "string") {
+			return { lyric: result, translated: "", roman: "" };
+		}
+		const obj = (result ?? {}) as {
+			lyric?: string;
+			tlyric?: string;
+			trans?: string;
+			rlyric?: string;
+			roma?: string;
+			lxlyric?: string;
+		};
+		return {
+			lyric: obj.lyric ?? obj.lxlyric ?? "",
+			translated: obj.tlyric ?? obj.trans ?? "",
+			roman: obj.rlyric ?? obj.roma ?? "",
+		};
+	}
+
 	private evaluate() {
 		const runtime = this;
 		void invoke("dev_log", {
