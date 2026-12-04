@@ -104,10 +104,10 @@ import {
 	preferredQualityAtom,
 	downloadLyricsAtom,
 	downloadTranslatedLyricsAtom,
+	downloadSwapLyricAtom,
 	swapLyricGlobalAtom,
 	type PreferredQuality,
 	showStatJSFrameAtom,
-	swapLyricGlobalAtom,
 	taskbarLyricAlignSettingAtom,
 	taskbarLyricModeSettingAtom,
 	taskbarLyricThemeSettingAtom,
@@ -430,7 +430,7 @@ const GeneralSettings = () => {
 	const [preferredQuality, setPreferredQuality] = useAtom(preferredQualityAtom);
 	const [downloadLyrics, setDownloadLyrics] = useAtom(downloadLyricsAtom);
 	const [downloadTranslated, setDownloadTranslated] = useAtom(downloadTranslatedLyricsAtom);
-	const [swapLyricGlobal, setSwapLyricGlobal] = useAtom(swapLyricGlobalAtom);
+	const [downloadSwap, setDownloadSwap] = useAtom(downloadSwapLyricAtom);
 	const supportedLanguages = useAtomValue(availableLanguagesAtom);
 	const [os, setOs] = useState<string | null>(null);
 
@@ -524,9 +524,9 @@ const GeneralSettings = () => {
 					"page.settings.general.downloadSwapLyric.description",
 					"新下载的歌曲默认以翻译歌词为主行显示",
 				)}
-				configAtom={swapLyricGlobalAtom}
-				checked={swapLyricGlobal}
-				onCheckedChange={setSwapLyricGlobal}
+				configAtom={downloadSwapLyricAtom}
+				checked={downloadSwap}
+				onCheckedChange={setDownloadSwap}
 			/>
 			<SettingEntry
 				label={t("page.settings.general.displayLanguage.label", "显示语言")}

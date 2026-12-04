@@ -339,6 +339,13 @@ export const downloadTranslatedLyricsAtom = atomWithStorage(
 	true,
 );
 
+/** Whether newly downloaded songs default to swapped main/translation lines.
+ * Independent from the global display setting so old downloads are untouched. */
+export const downloadSwapLyricAtom = atomWithStorage(
+	"amll-player.downloadSwapLyric",
+	false,
+);
+
 export const queueManagerAtom = atom<PlayQueueManager | null>(null);
 
 const _languageBaseAtom = atom(i18n.language);

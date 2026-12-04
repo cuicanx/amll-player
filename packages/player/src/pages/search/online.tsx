@@ -39,7 +39,7 @@ import {
 	downloadLyricsAtom,
 	downloadTranslatedLyricsAtom,
 	queueManagerAtom,
-	swapLyricGlobalAtom,
+	downloadSwapLyricAtom,
 } from "../../states/appAtoms.ts";
 import { db, type Playlist, type Song } from "../../utils/db-client.ts";
 import {
@@ -201,7 +201,7 @@ export const OnlineSearchPage: FC = () => {
 	const queueManager = useAtomValue(queueManagerAtom);
 	const downloadLyrics = useAtomValue(downloadLyricsAtom);
 	const downloadTranslated = useAtomValue(downloadTranslatedLyricsAtom);
-	const swapLyricGlobal = useAtomValue(swapLyricGlobalAtom);
+	const downloadSwap = useAtomValue(downloadSwapLyricAtom);
 	const inputRef = useRef<HTMLInputElement>(null);
 	// Synchronous guards: React state updates are async, so a fast double-click
 	// can otherwise start two plays and leave the loading text stuck forever.
@@ -462,7 +462,7 @@ export const OnlineSearchPage: FC = () => {
 					lyricFormat: "lrc",
 					lyric: downloadLyrics ? meta.lyric : "",
 					translatedLrc: downloadTranslated && meta.translated ? meta.translated : null,
-					swapTranslation: swapLyricGlobal ? true : null,
+					swapTranslation: downloadSwap ? true : null,
 				};
 				await db.songs.upsert([localSong]);
 				setMessage(
@@ -476,7 +476,7 @@ export const OnlineSearchPage: FC = () => {
 				);
 			}
 		},
-		[t, downloadLyrics, downloadTranslated, swapLyricGlobal],
+		[t, downloadLyrics, downloadTranslated, downloadSwap],
 	);
 
 	return (

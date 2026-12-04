@@ -612,7 +612,16 @@ export const TaskbarLyricApp = () => {
 									? { height: 0, opacity: 0, marginTop: -12 }
 									: { width: 0, opacity: 0, marginLeft: -12 }
 							}
-							transition={{ type: "spring", stiffness: 400, damping: 35 }}
+							/* A spring overshoots `width: auto`, making the container
+							   grow past its target and snap back - the visible
+							   "flash twice" on hover. A tween is monotonic.
+							   Shorter exit avoids overlapping with the lyric
+							   text swap when hover ends. */
+							transition={{
+								type: "tween",
+								duration: isHovered ? 0.16 : 0.1,
+								ease: "easeOut",
+							}}
 						>
 							<div className={styles.controlsPanel}>
 								<MediaButton className={styles.controlBtn} onClick={handlePrev}>
