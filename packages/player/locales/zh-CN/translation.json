@@ -324,6 +324,18 @@
 					"auto": "自动（320k 优先）",
 					"label": "在线音乐优先下载音质",
 					"description": "播放联网歌曲时优先尝试该音质，音源不支持时自动回退"
+				},
+				"downloadLyrics": {
+					"label": "下载歌曲时保存歌词",
+					"description": "下载在线歌曲时同步保存原歌词到本地曲库"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "下载歌曲时保存翻译歌词",
+					"description": "同时保存翻译歌词；关闭则下载后只有原歌词"
+				},
+				"downloadSwapLyric": {
+					"label": "下载的歌曲默认主译互换",
+					"description": "新下载的歌曲默认以翻译歌词为主行显示"
 				}
 			},
 			"lyricAppearance": {

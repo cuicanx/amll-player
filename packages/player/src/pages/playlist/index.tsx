@@ -140,26 +140,20 @@ export const Component: FC = () => {
 	const quantizedScrollY = useTransform(playlistViewScroll.scrollY, (value) =>
 		Math.round(value / 4) * 4,
 	);
-	// The cover keeps its shrink-on-scroll animation, but as a transform
-	// scale inside a fixed-size slot. `width` animation changed the header
-	// height, which changed the scroll range, which reset scrollY and caused
-	// the four-song jitter. Transforms are composited and never affect layout.
-	const coverScale = useTransform(quantizedScrollY, (value) =>
-		1 - Math.min(value, 96) / 192,
-	);
-	// The info block follows the cover's bottom-right corner as it shrinks,
-	// so text stays visually glued to the artwork instead of floating away.
-	// Cover slot is 12em; at full shrink (scale 0.5, origin top-left) both its
-	// right and bottom edges move in by 6em.
-	const infoOffset = useTransform(quantizedScrollY, (value) =>
-		-(Math.min(value, 96) / 96) * 6,
-	);
-	// Scale the text block gently too (cover goes 1 -> 0.5, text only
-	// 1 -> 0.92) so it feels connected without becoming unreadable.
+	// The cover shrinks 12em -> 6em on scroll. The wrapper below gives the
+	// header a FIXED 12em height, so animating the cover's real width/height
+	// cannot change the scroll range (which caused the four-song jitter).
+	// With the outer flex aligned to the end, the text block's bottom edge
+	// stays aligned with the cover's bottom edge automatically - no manual
+	// translate needed.
+	const coverSize = useMotionTemplate`clamp(6em, calc(12em - ${quantizedScrollY}px), 12em)`;
+	// Text shrinks only slightly (1 -> 0.94) so it stays readable while
+	// feeling connected to the artwork. Origin bottom-left keeps it aligned
+	// to the cover's bottom edge while it shrinks.
 	const infoScale = useTransform(quantizedScrollY, (value) =>
-		1 - (Math.min(value, 96) / 96) * 0.08,
+		1 - (Math.min(value, 96) / 96) * 0.06,
 	);
-	const infoTransform = useMotionTemplate`translate(${infoOffset}em, ${infoOffset}em) scale(${infoScale})`;
+	const infoTransform = useMotionTemplate`scale(${infoScale})`;
 	const playlistInfoGapSize = "var(--space-3)";
 	const [failedImports, setFailedImports] = useState<
 		{ path: string; error: string }[]
@@ -593,22 +587,14 @@ export const Component: FC = () => {
 							<Trans i18nKey="common.page.back">返回</Trans>
 						</Button>
 					</Flex>
-					<Flex align="end" gap="3" style={{ minHeight: "12em" }}>
-						<div
+					<Flex align="end" gap="3" style={{ height: "12em" }}>
+						<motion.div
 							style={{
-								width: "12em",
-								aspectRatio: "1",
+								width: coverSize,
+								height: coverSize,
 								flexShrink: 0,
 							}}
 						>
-							<motion.div
-								style={{
-									scale: coverScale,
-									transformOrigin: "top left",
-									width: "100%",
-									height: "100%",
-								}}
-							>
 							<ContextMenu.Root>
 								<ContextMenu.Trigger>
 									<PlaylistCover
@@ -647,8 +633,7 @@ export const Component: FC = () => {
 									</ContextMenu.Item>
 								</ContextMenu.Content>
 							</ContextMenu.Root>
-							</motion.div>
-						</div>
+						</motion.div>
 						<Flex
 							direction="column"
 							flexGrow="1"
@@ -662,7 +647,7 @@ export const Component: FC = () => {
 								style={{
 									gap: playlistInfoGapSize,
 									transform: infoTransform,
-									transformOrigin: "top left",
+									transformOrigin: "bottom left",
 								}}
 							>
 								<EditablePlaylistName
@@ -729,7 +714,7 @@ export const Component: FC = () => {
 								style={{
 									gap: playlistInfoGapSize,
 									transform: infoTransform,
-									transformOrigin: "top left",
+									transformOrigin: "bottom left",
 								}}
 							>
 								<EditablePlaylistName

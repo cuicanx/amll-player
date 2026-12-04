@@ -35,7 +35,12 @@ import {
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { AppContainer } from "../../components/AppContainer/index.tsx";
-import { queueManagerAtom } from "../../states/appAtoms.ts";
+import {
+	downloadLyricsAtom,
+	downloadTranslatedLyricsAtom,
+	queueManagerAtom,
+	swapLyricGlobalAtom,
+} from "../../states/appAtoms.ts";
 import { db, type Playlist, type Song } from "../../utils/db-client.ts";
 import {
 	type OnlineSong,
@@ -194,6 +199,9 @@ export const OnlineSearchPage: FC = () => {
 	const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
 	const [playlists, setPlaylists] = useState<Playlist[]>([]);
 	const queueManager = useAtomValue(queueManagerAtom);
+	const downloadLyrics = useAtomValue(downloadLyricsAtom);
+	const downloadTranslated = useAtomValue(downloadTranslatedLyricsAtom);
+	const swapLyricGlobal = useAtomValue(swapLyricGlobalAtom);
 	const inputRef = useRef<HTMLInputElement>(null);
 	// Synchronous guards: React state updates are async, so a fast double-click
 	// can otherwise start two plays and leave the loading text stuck forever.
@@ -313,12 +321,21 @@ export const OnlineSearchPage: FC = () => {
 				// search row already carries the exact cover URL, so there is no
 				// reason to wait for lyrics/cross-platform lookups first.
 				const coverPromise = fetchOnlineCover(song).catch(() => "");
-				const path = await prepareOnlineSong(song);
+				// Lyrics must be resolved BEFORE building the queue item:
+				// replaceQueueAndPlay receives a snapshot of `playable`, so a
+				// later DB update cannot reach the running player. A timeout
+				// keeps a slow lyric API from delaying playback.
+				const lyricPromise = withTimeout(
+					fetchOnlineLyric(song).catch(() => ({ lyric: "", translated: "" })),
+					2500,
+					{ lyric: "", translated: "" },
+				);
+				const [path, lyrics] = await Promise.all([
+					prepareOnlineSong(song),
+					lyricPromise,
+				]);
 				// A faster click on another song wins; ignore this stale result.
 				if (seq !== playSeqRef.current) return;
-				// A short grace period lets the cached cover be in the very first
-				// metadata sync. A slow CDN must never delay playback; the
-				// background write below still updates the player.
 				const quickCover = await withTimeout(coverPromise, 1500, "");
 				const playable: Song = {
 					id: `online-${song.source}-${song.id}`,
@@ -331,8 +348,8 @@ export const OnlineSearchPage: FC = () => {
 					songAlbum: song.albumName,
 					duration: song.interval,
 					lyricFormat: "lrc",
-					lyric: "",
-					translatedLrc: null,
+					lyric: lyrics.lyric,
+					translatedLrc: lyrics.translated || null,
 					romanLrc: null,
 					coverPath: quickCover || null,
 				};
@@ -345,15 +362,6 @@ export const OnlineSearchPage: FC = () => {
 					if (!cover || cover === quickCover || seq !== playSeqRef.current) return;
 					void db.songs.update(playable.id, { coverPath: cover }).catch(() => {});
 				});
-				void fetchOnlineLyric(song)
-					.then(({ lyric, translated }) => {
-						if (seq !== playSeqRef.current) return;
-						return db.songs.update(playable.id, {
-							lyric,
-							translatedLrc: translated || null,
-						});
-					})
-					.catch(() => {});
 				// Playback has started - clear the "正在准备播放" state immediately.
 				if (seq === playSeqRef.current) setMessage("");
 			} catch (err) {
@@ -429,11 +437,14 @@ export const OnlineSearchPage: FC = () => {
 					return;
 				}
 				setMessage(t("page.online.downloadPreparing", "正在准备下载…"));
-				// Fetch lyrics in parallel with the audio copy so a downloaded
-				// track arrives with its translation, not just the raw audio.
+				// Fetch lyrics in parallel with the audio copy. Settings decide
+				// whether lyrics / translations are included at all.
+				const wantLyrics = downloadLyrics || downloadTranslated;
 				const [cached, meta] = await Promise.all([
 					prepareOnlineSong(song),
-					fetchOnlineLyric(song).catch(() => ({ lyric: "", translated: "" })),
+					wantLyrics
+						? fetchOnlineLyric(song).catch(() => ({ lyric: "", translated: "" }))
+						: Promise.resolve({ lyric: "", translated: "" }),
 				]);
 				const saved = await invoke<string>("online_export_song", {
 					src: cached,
@@ -449,8 +460,9 @@ export const OnlineSearchPage: FC = () => {
 					songAlbum: song.albumName,
 					duration: song.interval,
 					lyricFormat: "lrc",
-					lyric: meta.lyric,
-					translatedLrc: meta.translated || null,
+					lyric: downloadLyrics ? meta.lyric : "",
+					translatedLrc: downloadTranslated && meta.translated ? meta.translated : null,
+					swapTranslation: swapLyricGlobal ? true : null,
 				};
 				await db.songs.upsert([localSong]);
 				setMessage(
@@ -464,7 +476,7 @@ export const OnlineSearchPage: FC = () => {
 				);
 			}
 		},
-		[t],
+		[t, downloadLyrics, downloadTranslated, swapLyricGlobal],
 	);
 
 	return (

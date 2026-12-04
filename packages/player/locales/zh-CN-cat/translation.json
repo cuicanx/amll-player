@@ -324,6 +324,18 @@
 					"auto": "本喵自己挑喵（320k 先来）",
 					"label": "线上歌儿优先叼回来的音质喵",
 					"description": "唱线上歌儿的时候优先试试这个音质喵，音源要是不给力，本喵就自己退而求其次～"
+				},
+				"downloadLyrics": {
+					"label": "叼歌儿时把歌词也存下来喵",
+					"description": "下载的时候本喵会把原歌词一起收进窝里喵"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "叼歌儿时也把译文存下来喵",
+					"description": "译文也一起存；关掉就只有原文喵"
+				},
+				"downloadSwapLyric": {
+					"label": "新叼回来的歌默认主译互换喵",
+					"description": "新下载的歌默认拿译文当主行喵"
 				}
 			},
 			"lyricAppearance": {

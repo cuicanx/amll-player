@@ -324,6 +324,18 @@
 					"auto": "自擇之（三百二十千為先）",
 					"label": "線上曲目優先取下之音質",
 					"description": "奏聯網曲目時，先試此質；音源若不逮，自退而取其次。"
+				},
+				"downloadLyrics": {
+					"label": "納曲時並存歌辭",
+					"description": "納線上之曲時，並存原辭於本機曲庫"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "納曲時並存譯辭",
+					"description": "譯辭亦存；否之，則僅有原文"
+				},
+				"downloadSwapLyric": {
+					"label": "所納之曲，主譯互易為常",
+					"description": "新納之曲，以譯辭為主行"
 				}
 			},
 			"lyricAppearance": {

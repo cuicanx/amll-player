@@ -324,6 +324,18 @@
 					"auto": "自動（320k 優先）",
 					"label": "オンライン曲の優先ダウンロード音質",
 					"description": "オンライン曲を再生する際にこの音質を優先して試し、音源が対応しない場合は自動的に切り替わります"
+				},
+				"downloadLyrics": {
+					"label": "ダウンロード時に歌詞を保存",
+					"description": "オンライン曲のダウンロード時に原歌詞をローカルへ保存"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "ダウンロード時に翻訳歌詞を保存",
+					"description": "翻訳歌詞も保存します。オフの場合は原歌詞のみ"
+				},
+				"downloadSwapLyric": {
+					"label": "ダウンロード曲は既定で主訳を入れ替える",
+					"description": "新しいダウンロード曲は翻訳歌詞を主行として表示"
 				}
 			},
 			"lyricAppearance": {

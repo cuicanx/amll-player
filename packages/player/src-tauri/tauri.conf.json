@@ -38,7 +38,7 @@
 		}
 	},
 	"productName": "AMLL Player",
-	"version": "1.0.13",
+	"version": "1.0.14",
 	"identifier": "net.stevexmh.amllplayer",
 	"plugins": {
 		"updater": {

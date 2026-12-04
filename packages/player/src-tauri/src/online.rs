@@ -532,29 +532,70 @@ async fn search_netease(client: &reqwest::Client, keyword: &str, limit: u32) -> 
 
 //#region tencent (QQ)
 
-/// QQ Music search. The public `client_search_cp` endpoint still answers with
-/// `new_json=1` and needs only a Referer header; no login/VIP is required to
-/// list results (actual playback is delegated to the custom source).
+/// zzcSign: the QQ Music "音乐 ung" encrypted-request signature scheme.
+/// LX Music's `musicSdk/tencent/common.js` uses exactly this routine; the
+/// old `client_search_cp` endpoint started returning HTTP 500 in late 2025,
+/// while `musicu.fcg` (the same endpoint LX uses today) still works.
+fn zzc_sign(params: &str) -> String {
+    use sha1::{Digest, Sha1};
+    let mut data = format!("{params}3g0wxy9485bF");
+    let mut chars: Vec<char> = data.chars().collect();
+    let len = chars.len();
+    let swap_positions = [21, 4, 9, 15, 17, 11, 6, 2, 1, 0];
+    for &pos in &swap_positions {
+        if len > 9 && pos < len {
+            chars.swap(9, pos);
+        }
+    }
+    data = chars.into_iter().collect::<String>();
+    data = data.replace("t", "W").to_lowercase();
+    let mut hasher = Sha1::new();
+    hasher.update(data.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
+/// QQ Music search via `musicu.fcg`, matching LX Music's current
+/// `musicSearch.js`. Returns `data.song.list`, with `mid` as the song id.
 async fn search_tencent(
     client: &reqwest::Client,
     keyword: &str,
     limit: u32,
 ) -> Result<Vec<OnlineSong>, String> {
+    let req_json = serde_json::json!({
+        "comm": { "ct": 19, "cv": "1859" },
+        "musicSearch": {
+            "searchid": "1",
+            "searchType": 0,
+            "query": keyword,
+            "pageNum": 1,
+            "pageSize": limit,
+            "focus": 0,
+        },
+    });
+    let req_body = req_json.to_string();
+    let sign = zzc_sign(&req_body);
+    let encoded = urlencoding::encode(&req_body);
     let url = format!(
-        "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?p=1&n={}&w={}&format=json&new_json=1",
-        limit,
-        urlencoding::encode(keyword)
+        "https://c.y.qq.com/qqmusic/fcgi-bin/musicu.fcg?_={}&sign={}&format=json&data={}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis(),
+        sign,
+        encoded,
     );
     let resp = client
         .get(&url)
         .header("Referer", "https://y.qq.com/")
+        .header("User-Agent", "Mozilla/5.0")
         .send()
         .await
         .map_err(|e| e.to_string())?;
     let json: Value = resp.json().await.map_err(|e| e.to_string())?;
 
     let list = json
-        .get("data")
+        .get("musicSearch")
+        .and_then(|m| m.get("data"))
         .and_then(|d| d.get("song"))
         .and_then(|s| s.get("list"))
         .and_then(|v| v.as_array())
@@ -564,13 +605,22 @@ async fn search_tencent(
     Ok(list
         .into_iter()
         .filter_map(|item| {
-            let mid = item.get("mid").and_then(|v| v.as_str()).unwrap_or_default();
+            let mid = item
+                .get("mid")
+                .or_else(|| item.get("songmid"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
             if mid.is_empty() {
                 return None;
             }
             let mut song = OnlineSong::new("tx", mid.to_string());
             song.songmid = mid.to_string();
-            song.name = decode_entities(item.get("name").and_then(|v| v.as_str()).unwrap_or_default());
+            song.name = decode_entities(
+                item.get("name")
+                    .or_else(|| item.get("songname"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+            );
             song.singer = item
                 .get("singer")
                 .and_then(|v| v.as_array())
@@ -593,14 +643,20 @@ async fn search_tencent(
                     .unwrap_or_default()
                     .to_string();
             }
-            song.interval = item.get("interval").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-            song.cover_url = item
+            song.interval = item
+                .get("interval")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as u32;
+            let album_mid = item
                 .get("album")
                 .and_then(|a| a.get("mid"))
                 .and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty())
-                .map(|mid| format!("https://y.qq.com/music/photo_new/T002R300x300M000{mid}.jpg"))
                 .unwrap_or_default();
+            song.cover_url = if album_mid.is_empty() {
+                String::new()
+            } else {
+                format!("https://y.qq.com/music/photo_new/T002R300x300M000{album_mid}.jpg")
+            };
             song.extra = item;
             Some(song)
         })

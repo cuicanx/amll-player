@@ -324,6 +324,18 @@
 					"auto": "Auto (320k preferred)",
 					"label": "Preferred quality for online music downloads",
 					"description": "When playing online songs, try this quality first and automatically fall back when the source does not support it"
+				},
+				"downloadLyrics": {
+					"label": "Save lyrics with downloads",
+					"description": "Save original lyrics to the local library when downloading"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "Save translated lyrics with downloads",
+					"description": "Also save translated lyrics; when off, downloads contain only the original"
+				},
+				"downloadSwapLyric": {
+					"label": "Swap main/translation by default for downloads",
+					"description": "Newly downloaded songs show translated lyrics as the primary line by default"
 				}
 			},
 			"lyricAppearance": {

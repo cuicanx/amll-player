@@ -102,6 +102,9 @@ import {
 	isInstallingUpdateAtom,
 	languageAtom,
 	preferredQualityAtom,
+	downloadLyricsAtom,
+	downloadTranslatedLyricsAtom,
+	swapLyricGlobalAtom,
 	type PreferredQuality,
 	showStatJSFrameAtom,
 	swapLyricGlobalAtom,
@@ -425,6 +428,9 @@ const GeneralSettings = () => {
 	const [mode, setMode] = useAtom(darkModeAtom);
 	const [language, setLanguage] = useAtom(languageAtom);
 	const [preferredQuality, setPreferredQuality] = useAtom(preferredQualityAtom);
+	const [downloadLyrics, setDownloadLyrics] = useAtom(downloadLyricsAtom);
+	const [downloadTranslated, setDownloadTranslated] = useAtom(downloadTranslatedLyricsAtom);
+	const [swapLyricGlobal, setSwapLyricGlobal] = useAtom(swapLyricGlobalAtom);
 	const supportedLanguages = useAtomValue(availableLanguagesAtom);
 	const [os, setOs] = useState<string | null>(null);
 
@@ -489,6 +495,39 @@ const GeneralSettings = () => {
 					</Select.Root>
 				</SettingEntry>
 			) : null}
+			<SwitchSettings
+				label={t("page.settings.general.downloadLyrics.label", "下载歌曲时保存歌词")}
+				description={t(
+					"page.settings.general.downloadLyrics.description",
+					"下载在线歌曲时同步保存原歌词到本地曲库",
+				)}
+				configAtom={downloadLyricsAtom}
+				checked={downloadLyrics}
+				onCheckedChange={setDownloadLyrics}
+			/>
+			<SwitchSettings
+				label={t(
+					"page.settings.general.downloadTranslatedLyrics.label",
+					"下载歌曲时保存翻译歌词",
+				)}
+				description={t(
+					"page.settings.general.downloadTranslatedLyrics.description",
+					"同时保存翻译歌词；关闭则下载后只有原歌词",
+				)}
+				configAtom={downloadTranslatedLyricsAtom}
+				checked={downloadTranslated}
+				onCheckedChange={setDownloadTranslated}
+			/>
+			<SwitchSettings
+				label={t("page.settings.general.downloadSwapLyric.label", "下载的歌曲默认主译互换")}
+				description={t(
+					"page.settings.general.downloadSwapLyric.description",
+					"新下载的歌曲默认以翻译歌词为主行显示",
+				)}
+				configAtom={swapLyricGlobalAtom}
+				checked={swapLyricGlobal}
+				onCheckedChange={setSwapLyricGlobal}
+			/>
 			<SettingEntry
 				label={t("page.settings.general.displayLanguage.label", "显示语言")}
 			>

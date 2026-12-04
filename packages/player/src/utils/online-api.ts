@@ -834,34 +834,52 @@ async function requestLyric(
 export async function fetchOnlineLyric(
 	song: OnlineSong,
 ): Promise<{ lyric: string; translated: string }> {
+	// Keep the best result found so far. Some platforms (notably QQ) return
+	// original lyrics but no translation; in that case keep searching other
+	// platforms for a translated copy instead of dropping the lyric entirely.
+	let best: { lyric: string; translated: string } | null = null;
 	try {
-		return await requestLyric(song);
+		const first = await requestLyric(song);
+		best = first;
+		if (first.translated.trim()) return first;
 	} catch {
 		// Try other platforms below.
 	}
 
 	try {
 		const alternatives = await onlineSearch(`${song.name} ${song.singer}`.trim());
+		// Only NetEase (tlyric) and Kuwo (split-line translation) can produce
+		// translations. QQ/Kugou always return an empty `translated`, and Migu
+		// has no lyric implementation at all - probing them only wastes network.
+		const translationOrder: Record<string, number> = { wy: 0, kw: 1 };
 		const others = alternatives
-			.filter((candidate) => candidate.source !== song.source && sameTrack(candidate, song))
-			.sort((a, b) => {
-				const order: Record<string, number> = { kg: 0, kw: 1, mg: 2, wy: 3, tx: 4 };
-				return (order[a.source] ?? 99) - (order[b.source] ?? 99);
-			})
-			.slice(0, 4);
+			.filter(
+				(candidate) =>
+					candidate.source !== song.source &&
+					translationOrder[candidate.source] !== undefined &&
+					sameTrack(candidate, song),
+			)
+			.sort(
+				(a, b) =>
+					(translationOrder[a.source] ?? 99) - (translationOrder[b.source] ?? 99),
+			)
+			.slice(0, 2);
 		for (const alt of others) {
 			try {
 				const res = await requestLyric(alt);
 				devLog(`lyric ${song.source}/${song.id} matched ${alt.source}/${alt.id}`);
-				return res;
+				// Prefer a candidate that has a translation; keep the first
+				// original-only lyric as a fallback if none of them do.
+				if (res.translated.trim()) return res;
+				if (!best) best = res;
 			} catch {
 				// Next candidate.
 			}
 		}
 	} catch {
-		// Search failed - keep playing without lyrics.
+		// Search failed - keep the lyric we already have.
 	}
-	return { lyric: "", translated: "" };
+	return best ?? { lyric: "", translated: "" };
 }
 
 /** Lyrics + cover, fetched in parallel. */

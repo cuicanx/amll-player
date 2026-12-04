@@ -327,6 +327,18 @@ export const preferredQualityAtom = atomWithStorage<PreferredQuality>(
 	"auto",
 );
 
+/** Download options for online songs. Persisted so downloads behave the
+ * same across restarts; lyrics default on because users expect a downloaded
+ * track to carry its lyrics. */
+export const downloadLyricsAtom = atomWithStorage(
+	"amll-player.downloadLyrics",
+	true,
+);
+export const downloadTranslatedLyricsAtom = atomWithStorage(
+	"amll-player.downloadTranslatedLyrics",
+	true,
+);
+
 export const queueManagerAtom = atom<PlayQueueManager | null>(null);
 
 const _languageBaseAtom = atom(i18n.language);

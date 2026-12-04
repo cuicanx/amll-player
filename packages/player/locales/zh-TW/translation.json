@@ -324,6 +324,18 @@
 					"auto": "自動（320k 優先）",
 					"label": "線上音樂優先下載音質",
 					"description": "播放線上歌曲時優先嘗試該音質，音源不支援時自動回退"
+				},
+				"downloadLyrics": {
+					"label": "下載歌曲時儲存歌詞",
+					"description": "下載線上歌曲時同步儲存原歌詞到本機曲庫"
+				},
+				"downloadTranslatedLyrics": {
+					"label": "下載歌曲時儲存翻譯歌詞",
+					"description": "同時儲存翻譯歌詞；關閉時下載後只有原歌詞"
+				},
+				"downloadSwapLyric": {
+					"label": "下載的歌曲預設主譯互換",
+					"description": "新下載的歌曲預設以翻譯歌詞為主行顯示"
 				}
 			},
 			"lyricAppearance": {

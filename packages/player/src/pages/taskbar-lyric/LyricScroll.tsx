@@ -61,13 +61,10 @@ export const LyricScroll = ({
 			// 添加一些偏移量以便歌词能够滚动到右侧遮罩左边而不会滚动完了还会被遮罩挡住
 			const limit = overflow + 2;
 			setMaxTranslate(limit);
-			// Right-aligned lyrics rest flush against the right edge, so the
-			// tail of a long line is the first thing on screen. Start at the
-			// full offset instead: the line then begins at its first character
-			// and travels left, which is the normal left-to-right read order.
-			if (!isVert && align === "right") {
-				contentRef.current.style.transform = `translateX(${limit}px)`;
-			}
+			// Do NOT write `transform` here. measure() also runs on resize and
+			// text changes, while the RAF loop writes the same property every
+			// frame; the two writers fought and produced a visible jump. The
+			// initial position is applied by the progress/RAF effects below.
 		} else {
 			setShouldScroll(false);
 			setMaxTranslate(0);
@@ -187,11 +184,13 @@ export const LyricScroll = ({
 		}
 	}, [status, isActive, subscribeProgress, updateTranslate]);
 
+	// On becoming active, place the line at its starting position immediately
+	// rather than leaving the stale transform from the previous line visible
+	// for one frame. Right-aligned lines start at +max (first character on
+	// screen), left-aligned at 0.
 	useEffect(() => {
-		if (!isActive && contentRef.current) {
-			contentRef.current.style.transform = "none";
-		}
-	}, [isActive]);
+		if (isActive) updateTranslate(0);
+	}, [isActive, updateTranslate, text]);
 
 	return (
 		<div
