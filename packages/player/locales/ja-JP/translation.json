@@ -670,6 +670,7 @@
 				"kw": "クーウォ",
 				"mg": "ミグー"
 			},
+			"platformEmpty": "このプラットフォームには結果がありません。別のものをお試しください",
 			"placeholder": "オンライン曲を検索、Enter で決定……",
 			"search": "検索",
 			"searchHistory": "検索履歴",

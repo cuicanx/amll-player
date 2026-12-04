@@ -670,6 +670,7 @@
 				"kw": "Kuwo",
 				"mg": "Migu"
 			},
+			"platformEmpty": "No results on this platform; try another one",
 			"placeholder": "Search online songs, press Enter to start...",
 			"search": "Search",
 			"searchHistory": "Search history",

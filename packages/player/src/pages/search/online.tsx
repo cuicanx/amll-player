@@ -258,8 +258,10 @@ export const OnlineSearchPage: FC = () => {
 	const visibleSongs = useMemo(() => {
 		const seen = new Set<string>();
 		const unique = songs.filter((song) => {
-			if (seen.has(song.id)) return false;
-			seen.add(song.id);
+			// Cross-platform tracks can share the same id; key by source too.
+			const key = songKeyOf(song);
+			if (seen.has(key)) return false;
+			seen.add(key);
 			return true;
 		});
 		const ranked: { num: number; data: OnlineSong }[] = [];
@@ -539,7 +541,9 @@ export const OnlineSearchPage: FC = () => {
 				{/* The platform tab row only makes sense once there are results to
 				    switch between - before that it just adds noise above the
 				    empty search box. */}
-				{searched && shownSongs.length > 0 && visibleSources.length > 1 ? (
+				{/* Use the unfiltered count: when a platform filter yields no rows the
+				    tab row must stay visible so the user can switch back. */}
+				{searched && visibleSongs.length > 0 && visibleSources.length > 1 ? (
 					<Flex gap="2" align="center" wrap="wrap" mt="3">
 						<Button
 							size="1"
@@ -564,6 +568,11 @@ export const OnlineSearchPage: FC = () => {
 				{message ? (
 					<Text as="div" size="2" color="gray" mt="3">
 						{message}
+					</Text>
+				) : null}
+				{searched && !loading && platformFilter !== "all" && shownSongs.length === 0 ? (
+					<Text as="div" size="2" color="gray" mt="3">
+						{t("page.online.platformEmpty", "该平台暂无结果，可切换其他平台")}
 					</Text>
 				) : null}
 

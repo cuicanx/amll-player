@@ -154,7 +154,12 @@ export const Component: FC = () => {
 	const infoOffset = useTransform(quantizedScrollY, (value) =>
 		-(Math.min(value, 96) / 96) * 6,
 	);
-	const infoTransform = useMotionTemplate`translate(${infoOffset}em, ${infoOffset}em)`;
+	// Scale the text block gently too (cover goes 1 -> 0.5, text only
+	// 1 -> 0.92) so it feels connected without becoming unreadable.
+	const infoScale = useTransform(quantizedScrollY, (value) =>
+		1 - (Math.min(value, 96) / 96) * 0.08,
+	);
+	const infoTransform = useMotionTemplate`translate(${infoOffset}em, ${infoOffset}em) scale(${infoScale})`;
 	const playlistInfoGapSize = "var(--space-3)";
 	const [failedImports, setFailedImports] = useState<
 		{ path: string; error: string }[]
@@ -657,6 +662,7 @@ export const Component: FC = () => {
 								style={{
 									gap: playlistInfoGapSize,
 									transform: infoTransform,
+									transformOrigin: "top left",
 								}}
 							>
 								<EditablePlaylistName
@@ -723,6 +729,7 @@ export const Component: FC = () => {
 								style={{
 									gap: playlistInfoGapSize,
 									transform: infoTransform,
+									transformOrigin: "top left",
 								}}
 							>
 								<EditablePlaylistName

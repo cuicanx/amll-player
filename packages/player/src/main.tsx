@@ -103,6 +103,17 @@ void (async () => {
 	}
 })();
 
+// Cancel the WebView's native context menu globally so touch long-press does
+// not show both the system menu and Radix's own ContextMenu. preventDefault()
+// only suppresses the default action - it does NOT stop propagation, so
+// Radix's ContextMenu.Trigger still receives the event and opens our menu
+// for both mouse right-click and touch long-press.
+document.addEventListener(
+	"contextmenu",
+	(event) => event.preventDefault(),
+	{ capture: true },
+);
+
 createRoot(document.getElementById("root") as HTMLElement).render(
 	<ErrorBoundary fallbackRender={ErrorRender}>
 		<Provider>

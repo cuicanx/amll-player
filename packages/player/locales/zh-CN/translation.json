@@ -670,6 +670,7 @@
 				"kw": "酷我",
 				"mg": "咪咕"
 			},
+			"platformEmpty": "该平台暂无结果，可切换其他平台",
 			"placeholder": "搜索在线歌曲，按回车开始……",
 			"search": "搜索",
 			"searchHistory": "搜索历史",

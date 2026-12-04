@@ -92,11 +92,25 @@
 		--amll-glass-toast-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 	}
 
+	/* -webkit-touch-callout is NOT inherited: it must hit the actual long-press
+	   target. Without this, touch long-press opens the WebView's native
+	   "Copy / Select All" menu alongside Radix's ContextMenu (double menu). */
+	body,
+	body * {
+		-webkit-touch-callout: none;
+	}
+
 	body {
 		margin: 0;
 		padding: 0;
 		user-select: none;
 		-webkit-user-select: none;
+		/* Suppress the WebView's native long-press context menu on touch
+		   devices. Radix ContextMenu synthesizes its own `contextmenu` event
+		   from the long press, so without this the user sees two menus: ours
+		   and the browser's. */
+		-webkit-touch-callout: none;
+		touch-action: manipulation;
 		cursor: default;
 		overflow: hidden;
 		padding-bottom: 5em;
@@ -297,45 +311,27 @@
 		letter-spacing: 0.01em;
 	}
 
-	/* Dialog scrim: a lighter blur so content behind stays recognisable.
-	   Animate the blur itself, not just a tint pseudo-element: Radix keeps
-	   the overlay mounted for its exit animation, so animating backdrop-filter
-	   to 0 makes the background brighten smoothly instead of snapping when
-	   the node is finally removed. */
-	.rt-DialogOverlay {
+	/* Dialog scrim: dark -> bright is an OPACITY fade only.
+	   Radix Themes 3.3 renders:
+	     <div class="rt-BaseDialogOverlay rt-DialogOverlay" data-state="open|closed">
+	       ::before  <- the real tint; Radix animates its opacity (rt-fade-in/out)
+	       .rt-BaseDialogScroll > ... > .rt-BaseDialogContent
+	     </div>
+	   Never animate backdrop-filter: Chromium/WebView2 cannot interpolate it
+	   smoothly (crbug 1463779) and a backdrop-filtered element becomes a
+	   backdrop root (MDN), which would break the dialog content's own blur.
+	   Never override the host animation either: Radix runs a 160ms no-op there
+	   solely to keep the node mounted until ::before has faded; Presence
+	   unmounts on that host animationend. */
+	.rt-DialogOverlay::before {
 		background-color: rgba(8, 10, 16, 0.28) !important;
-		--radix-dialog-overlay-duration: 160ms;
-		animation: amll-scrim-in var(--radix-dialog-overlay-duration) ease-out;
+		backdrop-filter: blur(6px);
+		-webkit-backdrop-filter: blur(6px);
 	}
-	.rt-DialogOverlay[data-state="open"] {
-		animation: amll-scrim-in var(--radix-dialog-overlay-duration) ease-out;
-	}
-	.rt-DialogOverlay[data-state="closed"] {
-		animation: amll-scrim-out var(--radix-dialog-overlay-duration) ease-in;
-	}
-	@keyframes amll-scrim-in {
-		from {
-			background-color: rgba(8, 10, 16, 0);
-			backdrop-filter: blur(0px);
-			-webkit-backdrop-filter: blur(0px);
-		}
-		to {
-			background-color: rgba(8, 10, 16, 0.28);
-			backdrop-filter: blur(6px);
-			-webkit-backdrop-filter: blur(6px);
-		}
-	}
-	@keyframes amll-scrim-out {
-		from {
-			background-color: rgba(8, 10, 16, 0.28);
-			backdrop-filter: blur(6px);
-			-webkit-backdrop-filter: blur(6px);
-		}
-		to {
-			background-color: rgba(8, 10, 16, 0);
-			backdrop-filter: blur(0px);
-			-webkit-backdrop-filter: blur(0px);
-		}
+
+	/* Host stays visually empty: no tint, no filter, no keyframes. */
+	.rt-DialogOverlay {
+		background-color: transparent !important;
 	}
 
 	/* Toast: dark frosted glass with light text (matches the reference
